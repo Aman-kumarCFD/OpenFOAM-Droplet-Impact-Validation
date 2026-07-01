@@ -1,0 +1,129 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  plus                                  |
+|   \\  /    A nd           | Web:      www.OpenFOAM.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      fvSolution;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solvers
+{
+    "alpha.phase1"
+    {
+        // isoAdvector parameters
+        advectionScheme isoAdvection;
+        reconstructionScheme plicRDF;
+
+        isoFaceTol      1e-10;
+        surfCellTol     1e-6;
+        nAlphaBounds    3;
+        snapTol         1e-12;
+        clip            true;
+        gradAlphaNormal false;
+        writeVTK        false;
+
+        // MULES parameters
+        nAlphaCorr      2;
+        cAlpha          1;
+        icAlpha         0;
+        MULESCorr       yes;
+        nLimiterIter    3;
+        alphaApplyPrevCorr yes;
+
+        // solver parameters
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-12;
+        relTol          0.01;
+        minIter         1;
+        maxIter         5;
+
+        // parameters read by both isoAdvector and MULES
+        nAlphaSubCycles 1;
+    }
+
+    "alpha.phase1Final"
+    {
+        $alpha.phase1;
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-8;
+        relTol          0;
+        maxIter         10;
+    }
+
+    p_rgh
+    {
+        solver          GAMG;
+        smoother        DIC;
+        tolerance       1e-07;
+        relTol          0.001;
+        maxIter         20;
+    }
+
+    p_rghFinal
+    {
+        $p_rgh;
+        tolerance       1e-8; /* Should be 1 to 2 orders of 
+                                 magnitude smaller than 
+                                 alpha.phase1.*.surfCellTol */
+        relTol          0;
+    }
+
+    pcorr
+    {
+        $p_rgh;
+        relTol          0;
+    }
+
+    pcorrFinal
+    {
+        $p_rghFinal;
+        tolerance       1e-9;
+        relTol          0;
+    }
+
+    "(U|k|epsilon)"
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-06;
+        relTol          0;
+    }
+
+    "(U|k|epsilon)Final"
+    {
+        $U;
+        tolerance       1e-07;
+        maxIter         50;
+    }
+}
+
+PIMPLE
+{
+    momentumPredictor   yes;
+    nOuterCorrectors    1;
+    nCorrectors         3;
+    nNonOrthogonalCorrectors 0;
+    pRefCell            0;
+    pRefValue           0;
+}
+
+relaxationFactors
+{
+    equations
+    {
+        ".*"            1;
+    }
+}
+
+// ************************************************************************* //
